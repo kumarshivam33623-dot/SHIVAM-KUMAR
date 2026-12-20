@@ -1,0 +1,6 @@
+{
+  "name": "Chhota Bazaar",
+  "description": "Chhota Bazaar Indian Kirana grocery store app with 6th-order mystery reward box, 5% extra discount above Rs 1111, 1km free delivery & distance-based live map tracking, UPI/Card/COD/Wallet payments, wallet-only return refunds, loyalty points history, product reviews, photo/video AI help chat, and a secure Admin Panel with inventory, category, delivery boy management, and PDF sales reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

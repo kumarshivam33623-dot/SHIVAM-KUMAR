@@ -1,0 +1,274 @@
+{
+  "entities": {
+    "Admin": {
+      "title": "Admin",
+      "description": "Authorized store administrator document granting full store management privileges.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "description": "Admin verified email address" },
+        "name": { "type": "string", "description": "Admin display name" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["email", "name", "createdAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Kirana product category managed by the store admin.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Category display name" },
+        "iconName": { "type": "string", "description": "Material icon identifier" },
+        "sortOrder": { "type": "integer", "description": "Display order" },
+        "active": { "type": "boolean", "description": "Whether visible to customers" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["name", "iconName", "sortOrder", "active", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Kirana grocery product item managed by admin.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Product name" },
+        "description": { "type": "string", "description": "Product details" },
+        "categoryId": { "type": "string", "description": "Category document ID" },
+        "categoryName": { "type": "string", "description": "Denormalized category name" },
+        "unit": { "type": "string", "description": "Pack size or weight (e.g. 1 kg)" },
+        "price": { "type": "number", "description": "Selling price in INR" },
+        "mrp": { "type": "number", "description": "Maximum retail price in INR" },
+        "stock": { "type": "integer", "description": "Available inventory units" },
+        "emojiTag": { "type": "string", "description": "Visual category badge tag" },
+        "imageUrl": { "type": "string", "description": "Optional product image URL" },
+        "active": { "type": "boolean", "description": "Whether listed in storefront" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["name", "description", "categoryId", "categoryName", "unit", "price", "mrp", "stock", "emojiTag", "active", "createdAt", "updatedAt"]
+    },
+    "ProductReview": {
+      "title": "ProductReview",
+      "description": "Customer rating and review for a Kirana product.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Reviewer UID" },
+        "userName": { "type": "string", "description": "Reviewer display name" },
+        "rating": { "type": "integer", "description": "Star rating 1-5" },
+        "comment": { "type": "string", "description": "Review comment" },
+        "verified": { "type": "boolean", "description": "Published flag" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "userName", "rating", "comment", "verified", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Customer profile containing wallet balance, loyalty points, and 6th-order reward counter.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "User UID" },
+        "name": { "type": "string", "description": "Customer name" },
+        "email": { "type": "string", "description": "Customer email" },
+        "phone": { "type": "string", "description": "Customer phone" },
+        "walletBalance": { "type": "number", "description": "In-app wallet balance in INR (refunds go here)" },
+        "loyaltyPoints": { "type": "integer", "description": "Available loyalty points" },
+        "completedOrdersCount": { "type": "integer", "description": "Total orders placed toward 6th-order reward box" },
+        "unclaimedRewardBoxes": { "type": "integer", "description": "Number of unopened 6th-order mystery boxes" },
+        "lastRefundOrderId": { "type": "string", "description": "Optional order ID for atomic wallet refund verification" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "name", "email", "phone", "walletBalance", "loyaltyPoints", "completedOrdersCount", "unclaimedRewardBoxes", "createdAt", "updatedAt"]
+    },
+    "SavedAddress": {
+      "title": "SavedAddress",
+      "description": "Customer saved delivery address with distance from store for 1km free delivery calculation.",
+      "type": "object",
+      "properties": {
+        "label": { "type": "string", "description": "Address label e.g. Home" },
+        "fullAddress": { "type": "string", "description": "Street and building address" },
+        "landmark": { "type": "string", "description": "Nearby landmark" },
+        "distanceKm": { "type": "number", "description": "Distance from Chhota Bazaar store in km" },
+        "latitude": { "type": "number", "description": "Destination latitude" },
+        "longitude": { "type": "number", "description": "Destination longitude" },
+        "defaultAddress": { "type": "boolean", "description": "Whether primary address" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["label", "fullAddress", "landmark", "distanceKm", "latitude", "longitude", "defaultAddress", "createdAt", "updatedAt"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Immutable in-app wallet transaction ledger entry.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["CREDIT_REFUND", "CREDIT_CASHBACK", "DEBIT_ORDER", "ADMIN_CREDIT"] },
+        "amount": { "type": "number", "description": "Amount in INR" },
+        "description": { "type": "string", "description": "Transaction summary" },
+        "orderId": { "type": "string", "description": "Related order ID if applicable" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["type", "amount", "description", "orderId", "createdAt"]
+    },
+    "LoyaltyTransaction": {
+      "title": "LoyaltyTransaction",
+      "description": "Immutable loyalty points earned and redeemed history entry.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["EARNED_ORDER", "REDEEMED_ORDER", "REWARD_BOX_BONUS"] },
+        "points": { "type": "integer", "description": "Points earned or redeemed" },
+        "description": { "type": "string", "description": "History description" },
+        "orderId": { "type": "string", "description": "Related order ID" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["type", "points", "description", "orderId", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Order status update notification delivered to the customer.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Notification title" },
+        "message": { "type": "string", "description": "Notification body" },
+        "orderId": { "type": "string", "description": "Associated order ID" },
+        "unread": { "type": "boolean", "description": "Unread state" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["title", "message", "orderId", "unread", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer Kirana order with pricing breakdown, distance delivery fee, tracking coordinates, and wallet-only return support.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Customer UID" },
+        "customerName": { "type": "string", "description": "Customer display name" },
+        "customerEmail": { "type": "string", "description": "Customer email" },
+        "items": { "type": "array", "description": "Bounded list of ordered line items" },
+        "subtotal": { "type": "number", "description": "Item subtotal in INR" },
+        "bulkDiscount": { "type": "number", "description": "Extra 5% discount when subtotal > 1111" },
+        "loyaltyDiscount": { "type": "number", "description": "Loyalty points discount" },
+        "rewardBoxDiscount": { "type": "number", "description": "6th-order reward voucher discount" },
+        "deliveryFee": { "type": "number", "description": "0 within 1km, distance-based beyond 1km" },
+        "walletUsed": { "type": "number", "description": "Amount paid from in-app wallet" },
+        "totalAmount": { "type": "number", "description": "Final payable amount in INR" },
+        "distanceKm": { "type": "number", "description": "Delivery distance in km" },
+        "deliveryAddress": { "type": "string", "description": "Delivery address text" },
+        "destLat": { "type": "number", "description": "Destination latitude" },
+        "destLng": { "type": "number", "description": "Destination longitude" },
+        "riderLat": { "type": "number", "description": "Live delivery boy latitude" },
+        "riderLng": { "type": "number", "description": "Live delivery boy longitude" },
+        "paymentMethod": { "type": "string", "enum": ["UPI", "CARD", "COD", "WALLET"] },
+        "paymentRef": { "type": "string", "description": "UPI/Card reference or COD label" },
+        "status": { "type": "string", "enum": ["PLACED", "PACKED", "OUT_FOR_DELIVERY", "DELIVERED", "RETURNED", "CANCELLED"] },
+        "deliveryBoyId": { "type": "string", "description": "Assigned delivery boy ID" },
+        "deliveryBoyName": { "type": "string", "description": "Assigned delivery boy name" },
+        "deliveryBoyPhone": { "type": "string", "description": "Assigned delivery boy phone" },
+        "refundDestination": { "type": "string", "description": "Strictly WALLET on return" },
+        "returnReason": { "type": "string", "description": "Customer return reason" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "customerName", "customerEmail", "items", "subtotal", "bulkDiscount", "loyaltyDiscount", "rewardBoxDiscount", "deliveryFee", "walletUsed", "totalAmount", "distanceKm", "deliveryAddress", "destLat", "destLng", "riderLat", "riderLng", "paymentMethod", "paymentRef", "status", "deliveryBoyId", "deliveryBoyName", "deliveryBoyPhone", "refundDestination", "returnReason", "createdAt", "updatedAt"]
+    },
+    "DeliveryBoy": {
+      "title": "DeliveryBoy",
+      "description": "Delivery partner managed exclusively by Admin.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Delivery partner name" },
+        "phone": { "type": "string", "description": "Contact phone number" },
+        "vehicleNumber": { "type": "string", "description": "Scooter/bike registration" },
+        "available": { "type": "boolean", "description": "Availability status" },
+        "activeDeliveries": { "type": "integer", "description": "Current active deliveries count" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["name", "phone", "vehicleNumber", "available", "activeDeliveries", "createdAt", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Customer help chat ticket for missing items or order issues.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Ticket owner UID" },
+        "customerName": { "type": "string", "description": "Customer display name" },
+        "orderId": { "type": "string", "description": "Related order ID" },
+        "subject": { "type": "string", "description": "Issue summary" },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "customerName", "orderId", "subject", "status", "createdAt", "updatedAt"]
+    },
+    "SupportMessage": {
+      "title": "SupportMessage",
+      "description": "Individual message inside a help chat ticket supporting photo/video attachment metadata and AI responses.",
+      "type": "object",
+      "properties": {
+        "ticketOwnerId": { "type": "string", "description": "Denormalized ticket owner UID" },
+        "senderId": { "type": "string", "description": "Sender UID or ai_assistant" },
+        "senderRole": { "type": "string", "enum": ["CUSTOMER", "ADMIN", "AI"] },
+        "text": { "type": "string", "description": "Message body" },
+        "mediaType": { "type": "string", "enum": ["NONE", "PHOTO", "VIDEO"] },
+        "mediaLabel": { "type": "string", "description": "Attachment filename or summary" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["ticketOwnerId", "senderId", "senderRole", "text", "mediaType", "mediaLabel", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Authorized store administrators"
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Kirana store categories"
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Kirana store inventory catalog"
+    },
+    "/products/{productId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ProductReview" },
+      "description": "Customer reviews for a product"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Customer profile, wallet balance, loyalty points, and reward counter"
+    },
+    "/users/{userId}/addresses/{addressId}": {
+      "schema": { "$ref": "#/entities/SavedAddress" },
+      "description": "Customer saved delivery addresses"
+    },
+    "/users/{userId}/walletTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/WalletTransaction" },
+      "description": "Immutable customer wallet transaction history"
+    },
+    "/users/{userId}/loyaltyTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/LoyaltyTransaction" },
+      "description": "Immutable customer loyalty points history"
+    },
+    "/users/{userId}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "Order status notifications for customer"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer grocery orders and live delivery tracking data"
+    },
+    "/deliveryBoys/{boyId}": {
+      "schema": { "$ref": "#/entities/DeliveryBoy" },
+      "description": "Delivery partner roster managed by admin"
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Customer help chat tickets"
+    },
+    "/supportTickets/{ticketId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/SupportMessage" },
+      "description": "Help chat messages with photo/video evidence metadata"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Chhota Bazaar</string>
+    <string name="tagline">Fresh Kirana • 1 km Free Delivery • Rewards on Every 6th Order</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="nav_shop">Shop</string>
+    <string name="nav_orders">Orders</string>
+    <string name="nav_rewards">Wallet</string>
+    <string name="nav_help">Help</string>
+    <string name="admin_panel">Admin Panel</string>
+    <string name="wallet_only_refund_notice">Returns are refunded strictly to your Chhota Bazaar Wallet (never to bank accounts).</string>
+</resources>

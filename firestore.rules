@@ -1,0 +1,498 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && (
+        ('email' in request.auth.token &&
+         'email_verified' in request.auth.token &&
+         request.auth.token.email == 'kumarshivam33623@gmail.com' &&
+         request.auth.token.email_verified == true) ||
+        ('phone_number' in request.auth.token &&
+         request.auth.token.phone_number == '+919045779716')
+      );
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        isSuperAdmin()
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidAdmin(data) {
+      return data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidCategory(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.iconName is string && data.iconName.size() >= 1 && data.iconName.size() <= 40 &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 999 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidProduct(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.description is string && data.description.size() <= 400 &&
+             data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 128 &&
+             data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 60 &&
+             data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30 &&
+             data.price is number && data.price > 0 && data.price <= 100000 &&
+             data.mrp is number && data.mrp >= data.price && data.mrp <= 100000 &&
+             data.stock is int && data.stock >= 0 && data.stock <= 100000 &&
+             data.emojiTag is string && data.emojiTag.size() <= 16 &&
+             (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 1000)) &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReview(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             data.comment is string && data.comment.size() >= 1 && data.comment.size() <= 500 &&
+             data.verified is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.email is string && data.email.size() <= 120 &&
+             data.phone is string && data.phone.size() <= 20 &&
+             data.walletBalance is number && data.walletBalance >= 0 && data.walletBalance <= 1000000 &&
+             data.loyaltyPoints is int && data.loyaltyPoints >= 0 && data.loyaltyPoints <= 1000000 &&
+             data.completedOrdersCount is int && data.completedOrdersCount >= 0 && data.completedOrdersCount <= 100000 &&
+             data.unclaimedRewardBoxes is int && data.unclaimedRewardBoxes >= 0 && data.unclaimedRewardBoxes <= 100 &&
+             (!('lastRefundOrderId' in data) || (data.lastRefundOrderId is string && data.lastRefundOrderId.size() <= 128)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAddress(data) {
+      return data.label is string && data.label.size() >= 1 && data.label.size() <= 40 &&
+             data.fullAddress is string && data.fullAddress.size() >= 5 && data.fullAddress.size() <= 250 &&
+             data.landmark is string && data.landmark.size() <= 100 &&
+             data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 50 &&
+             data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+             data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+             data.defaultAddress is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWalletTx(data) {
+      return data.type in ['CREDIT_REFUND', 'CREDIT_CASHBACK', 'DEBIT_ORDER', 'ADMIN_CREDIT'] &&
+             data.amount is number && data.amount > 0 && data.amount <= 100000 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 200 &&
+             data.orderId is string && data.orderId.size() <= 128 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidLoyaltyTx(data) {
+      return data.type in ['EARNED_ORDER', 'REDEEMED_ORDER', 'REWARD_BOX_BONUS'] &&
+             data.points is int && data.points >= 1 && data.points <= 100000 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 200 &&
+             data.orderId is string && data.orderId.size() <= 128 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidNotification(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 300 &&
+             data.orderId is string && data.orderId.size() <= 128 &&
+             data.unread is bool &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidOrder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+             data.customerEmail is string && data.customerEmail.size() <= 120 &&
+             data.items is list && data.items.size() >= 1 && data.items.size() <= 50 && data.items[0] is map &&
+             data.subtotal is number && data.subtotal > 0 && data.subtotal <= 500000 &&
+             data.bulkDiscount is number && data.bulkDiscount >= 0 && data.bulkDiscount <= 100000 &&
+             data.loyaltyDiscount is number && data.loyaltyDiscount >= 0 && data.loyaltyDiscount <= 100000 &&
+             data.rewardBoxDiscount is number && data.rewardBoxDiscount >= 0 && data.rewardBoxDiscount <= 100000 &&
+             data.deliveryFee is number && data.deliveryFee >= 0 && data.deliveryFee <= 5000 &&
+             data.walletUsed is number && data.walletUsed >= 0 && data.walletUsed <= 500000 &&
+             data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 500000 &&
+             data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 50 &&
+             data.deliveryAddress is string && data.deliveryAddress.size() >= 5 && data.deliveryAddress.size() <= 250 &&
+             data.destLat is number && data.destLat >= -90 && data.destLat <= 90 &&
+             data.destLng is number && data.destLng >= -180 && data.destLng <= 180 &&
+             data.riderLat is number && data.riderLat >= -90 && data.riderLat <= 90 &&
+             data.riderLng is number && data.riderLng >= -180 && data.riderLng <= 180 &&
+             data.paymentMethod in ['UPI', 'CARD', 'COD', 'WALLET'] &&
+             data.paymentRef is string && data.paymentRef.size() <= 100 &&
+             data.status in ['PLACED', 'PACKED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'RETURNED', 'CANCELLED'] &&
+             data.deliveryBoyId is string && data.deliveryBoyId.size() <= 128 &&
+             data.deliveryBoyName is string && data.deliveryBoyName.size() <= 80 &&
+             data.deliveryBoyPhone is string && data.deliveryBoyPhone.size() <= 20 &&
+             data.refundDestination in ['', 'WALLET'] &&
+             data.returnReason is string && data.returnReason.size() <= 250 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDeliveryBoy(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 20 &&
+             data.vehicleNumber is string && data.vehicleNumber.size() >= 1 && data.vehicleNumber.size() <= 30 &&
+             data.available is bool &&
+             data.activeDeliveries is int && data.activeDeliveries >= 0 && data.activeDeliveries <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTicket(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+             data.orderId is string && data.orderId.size() <= 128 &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 120 &&
+             data.status in ['OPEN', 'RESOLVED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTicketMessage(data) {
+      return data.ticketOwnerId is string && data.ticketOwnerId.size() >= 1 && data.ticketOwnerId.size() <= 128 &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderRole in ['CUSTOMER', 'ADMIN', 'AI'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 2000 &&
+             data.mediaType in ['NONE', 'PHOTO', 'VIDEO'] &&
+             data.mediaLabel is string && data.mediaLabel.size() <= 200 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Admins (Super-Admin-only write to prevent privilege escalation; self or admin get)
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSuperAdmin() && isValidId(adminId) &&
+        incoming().keys().hasAll(['email', 'name', 'createdAt']) &&
+        incoming().keys().hasOnly(['email', 'name', 'createdAt']) &&
+        isValidAdmin(incoming());
+      allow update: if isSuperAdmin() && isValidId(adminId) &&
+        isValidAdmin(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'name']);
+      allow delete: if isSuperAdmin() && isValidId(adminId);
+    }
+
+    // 2. Categories (Public active read; Admin-only write)
+    match /categories/{categoryId} {
+      allow get: if isSignedIn() && isValidId(categoryId) && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+      allow create: if isAdmin() && isValidId(categoryId) &&
+        incoming().keys().hasAll(['name', 'iconName', 'sortOrder', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'iconName', 'sortOrder', 'active', 'createdAt', 'updatedAt']) &&
+        isValidCategory(incoming());
+      allow update: if isAdmin() && isValidId(categoryId) &&
+        isValidCategory(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'iconName', 'sortOrder', 'active', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    // 3. Products & Reviews (Public active read; Admin-only product CRUD)
+    match /products/{productId} {
+      allow get: if isSignedIn() && isValidId(productId) && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+      allow create: if isAdmin() && isValidId(productId) &&
+        incoming().keys().hasAll(['name', 'description', 'categoryId', 'categoryName', 'unit', 'price', 'mrp', 'stock', 'emojiTag', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'description', 'categoryId', 'categoryName', 'unit', 'price', 'mrp', 'stock', 'emojiTag', 'imageUrl', 'active', 'createdAt', 'updatedAt']) &&
+        isValidProduct(incoming());
+      allow update: if isAdmin() && isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'categoryId', 'categoryName', 'unit', 'price', 'mrp', 'stock', 'emojiTag', 'imageUrl', 'active', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(productId);
+
+      match /reviews/{reviewId} {
+        allow get: if isSignedIn() && isValidId(productId) && isValidId(reviewId) && (existing().verified == true || isAdmin());
+        allow list: if isSignedIn() && (resource.data.verified == true || isAdmin());
+        allow create: if isSignedIn() && isValidId(productId) && isValidId(reviewId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().verified == true &&
+          incoming().keys().hasAll(['userId', 'userName', 'rating', 'comment', 'verified', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'userName', 'rating', 'comment', 'verified', 'createdAt', 'updatedAt']) &&
+          isValidReview(incoming()) &&
+          exists(/databases/$(database)/documents/products/$(productId));
+        allow update: if isSignedIn() && isValidId(productId) && isValidId(reviewId) &&
+          isValidReview(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            isAdmin() ||
+            (existing().userId == request.auth.uid &&
+             incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment', 'updatedAt']))
+          );
+        allow delete: if isSignedIn() && isValidId(productId) && isValidId(reviewId) &&
+          (existing().userId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // 4. Users (PII isolated; wallet & loyalty strictly guarded against spoofing)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      // Users start with 0 wallet, 0 loyalty points, 0 orders, 0 unclaimed reward boxes
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().userId == userId &&
+        incoming().walletBalance == 0 &&
+        incoming().loyaltyPoints == 0 &&
+        incoming().completedOrdersCount == 0 &&
+        incoming().unclaimedRewardBoxes == 0 &&
+        incoming().keys().hasAll(['userId', 'name', 'email', 'phone', 'walletBalance', 'loyaltyPoints', 'completedOrdersCount', 'unclaimedRewardBoxes', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'name', 'email', 'phone', 'walletBalance', 'loyaltyPoints', 'completedOrdersCount', 'unclaimedRewardBoxes', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          // Action 1: Profile contact update
+          (isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'updatedAt'])) ||
+          // Action 2: Checkout order placement (wallet can only decrease; orders increment by 1; reward box +1 only on 6th order; loyalty points bounded)
+          (isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['walletBalance', 'loyaltyPoints', 'completedOrdersCount', 'unclaimedRewardBoxes', 'updatedAt']) &&
+            incoming().walletBalance <= existing().walletBalance &&
+            incoming().completedOrdersCount == existing().completedOrdersCount + 1 &&
+            incoming().loyaltyPoints <= existing().loyaltyPoints + 250 &&
+            (
+              ((existing().completedOrdersCount + 1) % 6 == 0 && incoming().unclaimedRewardBoxes == existing().unclaimedRewardBoxes + 1) ||
+              ((existing().completedOrdersCount + 1) % 6 != 0 && incoming().unclaimedRewardBoxes == existing().unclaimedRewardBoxes)
+            )) ||
+          // Action 3: Open 6th-order Reward Box (consumes 1 box, grants bounded cashback <= Rs 150 or bonus points <= 300)
+          (isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['walletBalance', 'loyaltyPoints', 'unclaimedRewardBoxes', 'updatedAt']) &&
+            existing().unclaimedRewardBoxes >= 1 &&
+            incoming().unclaimedRewardBoxes == existing().unclaimedRewardBoxes - 1 &&
+            incoming().walletBalance >= existing().walletBalance &&
+            incoming().walletBalance <= existing().walletBalance + 150 &&
+            incoming().loyaltyPoints >= existing().loyaltyPoints &&
+            incoming().loyaltyPoints <= existing().loyaltyPoints + 300) ||
+          // Action 4: Atomic Wallet-Only Return Refund (order must transition DELIVERED -> RETURNED in same batch)
+          (isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['walletBalance', 'lastRefundOrderId', 'updatedAt']) &&
+            'lastRefundOrderId' in incoming() &&
+            isValidId(incoming().lastRefundOrderId) &&
+            get(/databases/$(database)/documents/orders/$(incoming().lastRefundOrderId)).data.userId == userId &&
+            get(/databases/$(database)/documents/orders/$(incoming().lastRefundOrderId)).data.status == 'DELIVERED' &&
+            getAfter(/databases/$(database)/documents/orders/$(incoming().lastRefundOrderId)).data.status == 'RETURNED' &&
+            getAfter(/databases/$(database)/documents/orders/$(incoming().lastRefundOrderId)).data.refundDestination == 'WALLET' &&
+            incoming().walletBalance == existing().walletBalance + get(/databases/$(database)/documents/orders/$(incoming().lastRefundOrderId)).data.totalAmount)
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // 4a. Saved Addresses
+      match /addresses/{addressId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(addressId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(addressId) &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().keys().hasAll(['label', 'fullAddress', 'landmark', 'distanceKm', 'latitude', 'longitude', 'defaultAddress', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['label', 'fullAddress', 'landmark', 'distanceKm', 'latitude', 'longitude', 'defaultAddress', 'createdAt', 'updatedAt']) &&
+          isValidAddress(incoming());
+        allow update: if isSignedIn() && isValidId(userId) && isValidId(addressId) &&
+          isValidAddress(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['label', 'fullAddress', 'landmark', 'distanceKm', 'latitude', 'longitude', 'defaultAddress', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(addressId) && (isOwner(userId) || isAdmin());
+      }
+
+      // 4b. Wallet Transactions (Immutable Ledger)
+      match /walletTransactions/{txId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(txId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(txId) &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().keys().hasAll(['type', 'amount', 'description', 'orderId', 'createdAt']) &&
+          incoming().keys().hasOnly(['type', 'amount', 'description', 'orderId', 'createdAt']) &&
+          isValidWalletTx(incoming());
+        allow update, delete: if false;
+      }
+
+      // 4c. Loyalty Points History (Immutable Ledger)
+      match /loyaltyTransactions/{txId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(txId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(txId) &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().keys().hasAll(['type', 'points', 'description', 'orderId', 'createdAt']) &&
+          incoming().keys().hasOnly(['type', 'points', 'description', 'orderId', 'createdAt']) &&
+          isValidLoyaltyTx(incoming());
+        allow update, delete: if false;
+      }
+
+      // 4d. Order Status Notifications
+      match /notifications/{notifId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(notifId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(notifId) &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().keys().hasAll(['title', 'message', 'orderId', 'unread', 'createdAt']) &&
+          incoming().keys().hasOnly(['title', 'message', 'orderId', 'unread', 'createdAt']) &&
+          isValidNotification(incoming());
+        allow update: if isSignedIn() && isValidId(userId) && isValidId(notifId) &&
+          isValidNotification(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['unread']);
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(notifId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // 5. Orders (Owner & Admin only; Return refund strictly to WALLET)
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(orderId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'PLACED' &&
+        incoming().paymentMethod == 'COD' &&
+        incoming().refundDestination == '' &&
+        incoming().keys().hasAll([
+          'userId', 'customerName', 'customerEmail', 'items',
+          'subtotal', 'bulkDiscount', 'loyaltyDiscount', 'rewardBoxDiscount',
+          'deliveryFee', 'walletUsed', 'totalAmount', 'distanceKm',
+          'deliveryAddress', 'destLat', 'destLng', 'riderLat', 'riderLng',
+          'paymentMethod', 'paymentRef', 'status',
+          'deliveryBoyId', 'deliveryBoyName', 'deliveryBoyPhone',
+          'refundDestination', 'returnReason', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'customerName', 'customerEmail', 'items',
+          'subtotal', 'bulkDiscount', 'loyaltyDiscount', 'rewardBoxDiscount',
+          'deliveryFee', 'walletUsed', 'totalAmount', 'distanceKm',
+          'deliveryAddress', 'destLat', 'destLng', 'riderLat', 'riderLng',
+          'paymentMethod', 'paymentRef', 'status',
+          'deliveryBoyId', 'deliveryBoyName', 'deliveryBoyPhone',
+          'refundDestination', 'returnReason', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidOrder(incoming());
+
+      allow update: if isSignedIn() && isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().paymentMethod == existing().paymentMethod &&
+        (
+          isAdmin() ||
+          // Customer Return Action: only DELIVERED -> RETURNED with refund strictly to WALLET
+          (existing().userId == request.auth.uid &&
+            existing().status == 'DELIVERED' &&
+            incoming().status == 'RETURNED' &&
+            incoming().refundDestination == 'WALLET' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'refundDestination', 'returnReason', 'updatedAt']))
+        );
+
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // 6. Delivery Boys (100% Admin-only)
+    match /deliveryBoys/{boyId} {
+      allow get: if isAdmin() && isValidId(boyId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(boyId) &&
+        incoming().keys().hasAll(['name', 'phone', 'vehicleNumber', 'available', 'activeDeliveries', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'phone', 'vehicleNumber', 'available', 'activeDeliveries', 'createdAt', 'updatedAt']) &&
+        isValidDeliveryBoy(incoming());
+      allow update: if isAdmin() && isValidId(boyId) &&
+        isValidDeliveryBoy(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'vehicleNumber', 'available', 'activeDeliveries', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(boyId);
+    }
+
+    // 7. Support Help Chat Tickets & Messages
+    match /supportTickets/{ticketId} {
+      allow get: if isSignedIn() && isValidId(ticketId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(ticketId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'OPEN' &&
+        incoming().keys().hasAll(['userId', 'customerName', 'orderId', 'subject', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'customerName', 'orderId', 'subject', 'status', 'createdAt', 'updatedAt']) &&
+        isValidTicket(incoming());
+
+      allow update: if isSignedIn() && isValidId(ticketId) &&
+        isValidTicket(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (existing().userId == request.auth.uid &&
+            existing().status == 'OPEN' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['updatedAt']))
+        );
+
+      allow delete: if isAdmin() && isValidId(ticketId);
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(ticketId) && isValidId(messageId) &&
+          (existing().ticketOwnerId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && (isAdmin() || resource.data.ticketOwnerId == request.auth.uid);
+        allow create: if isSignedIn() && isValidId(ticketId) && isValidId(messageId) &&
+          incoming().keys().hasAll(['ticketOwnerId', 'senderId', 'senderRole', 'text', 'mediaType', 'mediaLabel', 'createdAt']) &&
+          incoming().keys().hasOnly(['ticketOwnerId', 'senderId', 'senderRole', 'text', 'mediaType', 'mediaLabel', 'createdAt']) &&
+          isValidTicketMessage(incoming()) &&
+          (
+            isAdmin() ||
+            (incoming().ticketOwnerId == request.auth.uid &&
+              get(/databases/$(database)/documents/supportTickets/$(ticketId)).data.userId == request.auth.uid &&
+              ((incoming().senderRole == 'CUSTOMER' && incoming().senderId == request.auth.uid) ||
+               (incoming().senderRole == 'AI' && incoming().senderId == 'ai_assistant')))
+          );
+        allow update, delete: if false;
+      }
+    }
+  }
+}
